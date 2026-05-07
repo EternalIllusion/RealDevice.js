@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeviceJS Demo</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #2563eb;
+      --good: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    h1, h2 {
+      margin: 0 0 8px;
+      font-weight: 700;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+    button {
+      border: 1px solid #bfdbfe;
+      background: #3b82f6;
+      color: white;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .k {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .v {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .tag {
+      display: inline-block;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12px;
+      color: #1d4ed8;
+      background: #eff6ff;
+      margin-right: 8px;
+      margin-top: 8px;
+    }
+    pre {
+      margin: 0;
+      background: #f9fafb;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .ok {
+      color: var(--good);
+      font-weight: 600;
+    }
+    .criteria-summary {
+      margin-top: 12px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .criteria-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .criteria-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      background: #ffffff;
+    }
+    .criteria-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .criteria-key {
+      font-size: 13px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .criteria-hit {
+      font-size: 12px;
+      border-radius: 999px;
+      padding: 2px 8px;
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .criteria-hit-yes {
+      color: var(--good);
+      border-color: #bbf7d0;
+      background: #f0fdf4;
+    }
+    .criteria-hit-no {
+      color: #dc2626;
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+    .criteria-detail {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="card">
+      <div class="top">
+        <div>
+          <h1>DeviceJS Demo</h1>
+          <p>快速展示当前设备识别结果与核心环境信息。</p>
+        </div>
+        <button id="runBtn">开始检测</button>
+      </div>
+      <div>
+        <span class="tag">dist/index.global.js</span>
+        <span class="tag">window.RealDevice</span>
+        <span class="tag">DeviceInfoService</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>识别结果</h2>
+      <div class="grid">
+        <div>
+          <div class="k">设备类型</div>
+          <div class="v" id="deviceType">-</div>
+        </div>
+        <div>
+          <div class="k">OS Top</div>
+          <div class="v" id="topOS">-</div>
+        </div>
+        <div>
+          <div class="k">置信度</div>
+          <div class="v" id="confidence">-</div>
+        </div>
+        <div>
+          <div class="k">window.detectedOSType</div>
+          <div class="v" id="globalOS">-</div>
+        </div>
+      </div>
+      <p id="status" style="margin-top:12px;">等待检测...</p>
+    </section>
+
+    <section class="card">
+      <h2>判据详情</h2>
+      <p>以下是根据当前浏览器环境推导出的信号命中情况，用于解释 OS 识别分值来源。</p>
+      <div id="criteriaSummary" class="criteria-summary">等待检测...</div>
+      <div id="criteriaDetail" class="criteria-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>得分与关键能力</h2>
+      <pre id="scores"></pre>
+    </section>
+
+    <section class="card">
+      <h2>完整设备信息</h2>
+      <pre id="fullInfo"></pre>
+    </section>
+
+  </div>
+
+  <script src="./index.global.js"></script>
+  <script>
+    (function () {
+      const runBtn = document.getElementById('runBtn');
+      const statusEl = document.getElementById('status');
+      const deviceTypeEl = document.getElementById('deviceType');
+      const topOSEl = document.getElementById('topOS');
+      const confidenceEl = document.getElementById('confidence');
+      const globalOSEl = document.getElementById('globalOS');
+      const scoresEl = document.getElementById('scores');
+      const fullInfoEl = document.getElementById('fullInfo');
+      const criteriaSummaryEl = document.getElementById('criteriaSummary');
+      const criteriaDetailEl = document.getElementById('criteriaDetail');
+
+      function json(data) {
+        try {
+          return JSON.stringify(data, null, 2);
+        } catch (e) {
+          return String(data);
+        }
+      }
+
+      function renderCriteriaCards(detectResult, criteria) {
+        const sortedCriteria = criteria
+          .map(function (item, index) { return { item: item, index: index }; })
+          .sort(function (a, b) {
+            if (a.item.hit === b.item.hit) return a.index - b.index;
+            return a.item.hit ? -1 : 1;
+          })
+          .map(function (entry) { return entry.item; });
+
+        criteriaSummaryEl.textContent =
+          'Top OS: ' + detectResult.top +
+          ' | Confidence: ' + detectResult.confidence + '%' +
+          ' | 说明: 并列最高分时会结合 UA 进行二次判定。';
+        criteriaDetailEl.innerHTML = '';
+
+        for (const item of sortedCriteria) {
+          const card = document.createElement('div');
+          card.className = 'criteria-card';
+
+          const head = document.createElement('div');
+          head.className = 'criteria-head';
+
+          const key = document.createElement('div');
+          key.className = 'criteria-key';
+          key.textContent = item.key;
+
+          const hit = document.createElement('div');
+          hit.className = 'criteria-hit ' + (item.hit ? 'criteria-hit-yes' : 'criteria-hit-no');
+          hit.textContent = item.hit ? '命中' : '未命中';
+
+          const detail = document.createElement('div');
+          detail.className = 'criteria-detail';
+          detail.textContent = item.detail || '-';
+
+          head.appendChild(key);
+          head.appendChild(hit);
+          card.appendChild(head);
+          card.appendChild(detail);
+          criteriaDetailEl.appendChild(card);
+        }
+      }
+
+      async function runDemo() {
+        runBtn.disabled = true;
+        statusEl.textContent = '检测中...';
+
+        try {
+          if (!window.RealDevice || !window.RealDevice.DeviceInfoService) {
+            throw new Error('未找到 window.RealDevice.DeviceInfoService，请先执行 pnpm build');
+          }
+
+          const service = new window.RealDevice.DeviceInfoService();
+          const detectResult = await service.detect();
+          const deviceType = service.getDeviceType();
+          const info = service.getDeviceInfo();
+          const webgl = service.getWebGL();
+          const nfc = service.getNFCCapabilities();
+          const ua = navigator.userAgent || '';
+          const platform = navigator.platform || '';
+          const mediaCoarse = !!window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+          const mediaHover = !!window.matchMedia && window.matchMedia('(hover:hover)').matches;
+          const touchPoints = navigator.maxTouchPoints || 0;
+          const hasRealTouch = touchPoints > 0 && 'ontouchstart' in window;
+
+          const criteria = [
+            {
+              key: 'touch/input',
+              hit: hasRealTouch || (mediaCoarse && !mediaHover),
+              detail: 'maxTouchPoints=' + touchPoints + ', coarse=' + mediaCoarse + ', hover=' + mediaHover
+            },
+            {
+              key: 'webkit-touch-callout',
+              hit: !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none')),
+              detail: 'Apple 移动端常见信号'
+            },
+            {
+              key: 'webkit-overflow-scrolling',
+              hit: !!(window.CSS && CSS.supports && CSS.supports('-webkit-overflow-scrolling', 'touch')),
+              detail: 'Apple 移动端滚动特征'
+            },
+            {
+              key: 'ApplePaySession',
+              hit: 'ApplePaySession' in window,
+              detail: 'Apple 生态相关能力'
+            },
+            {
+              key: 'safari.pushNotification',
+              hit: !!(window.safari && window.safari.pushNotification),
+              detail: 'Safari/macOS 信号'
+            },
+            {
+              key: 'DeviceMotionEvent.requestPermission',
+              hit: typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function',
+              detail: 'iOS 权限 API 形态'
+            },
+            {
+              key: 'navigator.standalone',
+              hit: 'standalone' in navigator,
+              detail: 'iOS/iPadOS PWA 信号'
+            },
+            {
+              key: 'NDEFReader / NFC',
+              hit: ('NDEFReader' in window) || ('nfc' in navigator) || ('NFC' in window),
+              detail: 'Android/Web NFC 相关能力'
+            },
+            {
+              key: 'navigator.getInstalledRelatedApps',
+              hit: 'getInstalledRelatedApps' in navigator,
+              detail: 'Android 相关 API'
+            },
+            {
+              key: 'navigator.serial / hid / usb',
+              hit: ('serial' in navigator) || ('hid' in navigator) || ('usb' in navigator),
+              detail: '桌面 Chromium 外设接口能力'
+            },
+            {
+              key: 'WebGL vendor/renderer',
+              hit: !!webgl,
+              detail: webgl ? ('vendor=' + (webgl.vendor || '') + ', renderer=' + (webgl.renderer || '')) : 'unavailable'
+            },
+            {
+              key: 'UA / platform',
+              hit: true,
+              detail: 'platform=' + platform + ', ua=' + ua
+            }
+          ];
+
+          deviceTypeEl.textContent = deviceType || '-';
+          topOSEl.textContent = detectResult.top || '-';
+          confidenceEl.textContent = String(detectResult.confidence) + '%';
+          globalOSEl.textContent = window.detectedOSType || '-';
+
+          scoresEl.textContent = json({
+            scores: detectResult.scores,
+            webGL: webgl,
+            nfcCapabilities: nfc,
+            hints: {
+              secureContext: window.isSecureContext,
+              onLine: navigator.onLine,
+              maxTouchPoints: navigator.maxTouchPoints || 0,
+              userAgent: navigator.userAgent
+            }
+          });
+
+          fullInfoEl.textContent = json(info);
+          renderCriteriaCards(detectResult, criteria);
+          statusEl.innerHTML = '<span class="ok">检测完成</span>';
+        } catch (err) {
+          statusEl.textContent = '检测失败: ' + (err && err.message ? err.message : String(err));
+          scoresEl.textContent = '';
+          fullInfoEl.textContent = '';
+          criteriaSummaryEl.textContent = '检测失败，无法渲染判据卡片。';
+          criteriaDetailEl.innerHTML = '';
+        } finally {
+          runBtn.disabled = false;
+        }
+      }
+
+      runBtn.addEventListener('click', runDemo);
+      runDemo();
+    })();
+  </script>
+</body>
+</html>
