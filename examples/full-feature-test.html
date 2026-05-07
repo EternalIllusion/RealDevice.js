@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeviceJS 全功能测试</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --ok: #16a34a;
+      --warn: #ca8a04;
+      --err: #dc2626;
+      --border: #e5e7eb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #111827;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --border: #1f2937;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Inter, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1, h2 { margin: 0 0 12px 0; }
+    p { margin: 0 0 8px 0; color: var(--muted); }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.85; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      margin-right: 8px;
+    }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    ul { margin: 8px 0 0 0; padding-left: 20px; }
+    li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card">
+      <h1>DeviceJS 全功能 HTML 测试页</h1>
+      <p>此页面会测试模块导出、检测流程、getter 接口，以及额外展示浏览器脚本环境能力。</p>
+      <div class="row">
+        <button id="btnRun">运行全量测试</button>
+        <button id="btnDetect">仅运行 detect()</button>
+        <button id="btnInfo">仅读取 getDeviceInfo()</button>
+        <button id="btnClear">清空日志</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>测试摘要</h2>
+      <div id="summary"></div>
+      <ul id="testList"></ul>
+    </section>
+
+    <section class="card">
+      <h2>检测结果与 API 输出</h2>
+      <p id="resultHint">尚未执行测试。</p>
+      <pre id="apiOutput" class="mono"></pre>
+    </section>
+
+    <section class="card">
+      <h2>额外脚本能力展示</h2>
+      <p>展示媒体特性、网络状态、视觉视口、性能计时、页面可见性与事件行为。</p>
+      <pre id="extraOutput" class="mono"></pre>
+    </section>
+
+    <section class="card">
+      <h2>运行日志</h2>
+      <pre id="logOutput" class="mono"></pre>
+    </section>
+  </div>
+
+  <script src="../dist/index.global.js"></script>
+  <script>
+    (function () {
+      const state = {
+        tests: [],
+        service: null,
+      };
+
+      const el = {
+        summary: document.getElementById('summary'),
+        list: document.getElementById('testList'),
+        apiOutput: document.getElementById('apiOutput'),
+        extraOutput: document.getElementById('extraOutput'),
+        logOutput: document.getElementById('logOutput'),
+        resultHint: document.getElementById('resultHint'),
+        btnRun: document.getElementById('btnRun'),
+        btnDetect: document.getElementById('btnDetect'),
+        btnInfo: document.getElementById('btnInfo'),
+        btnClear: document.getElementById('btnClear'),
+      };
+
+      function log(msg, level) {
+        const tag = level ? '[' + level.toUpperCase() + '] ' : '';
+        el.logOutput.textContent += new Date().toLocaleTimeString() + ' ' + tag + msg + '\n';
+        el.logOutput.scrollTop = el.logOutput.scrollHeight;
+      }
+
+      function toJSON(value) {
+        try {
+          return JSON.stringify(value, null, 2);
+        } catch (e) {
+          return String(value);
+        }
+      }
+
+      function addTest(name, pass, detail) {
+        state.tests.push({ name, pass, detail });
+      }
+
+      function renderTests() {
+        const passCount = state.tests.filter((t) => t.pass).length;
+        const total = state.tests.length;
+        const failCount = total - passCount;
+        const statusClass = failCount === 0 ? 'ok' : 'warn';
+        el.summary.innerHTML =
+          '<span class="badge ' + statusClass + '">通过 ' + passCount + ' / ' + total + '</span>' +
+          '<span class="badge ' + (failCount ? 'warn' : 'ok') + '">失败 ' + failCount + '</span>';
+
+        el.list.innerHTML = '';
+        for (const t of state.tests) {
+          const li = document.createElement('li');
+          li.className = t.pass ? 'ok' : 'err';
+          li.textContent = (t.pass ? 'PASS: ' : 'FAIL: ') + t.name + (t.detail ? ' -> ' + t.detail : '');
+          el.list.appendChild(li);
+        }
+      }
+
+      function renderExtraCapabilities() {
+        const medias = [
+          '(pointer:coarse)',
+          '(pointer:fine)',
+          '(hover:hover)',
+          '(prefers-color-scheme:dark)',
+          '(prefers-reduced-motion:reduce)',
+        ];
+        const mediaResult = {};
+        medias.forEach((q) => {
+          mediaResult[q] = !!window.matchMedia && window.matchMedia(q).matches;
+        });
+
+        const extra = {
+          location: window.location.href,
+          isSecureContext: window.isSecureContext,
+          online: navigator.onLine,
+          visibilityState: document.visibilityState,
+          language: navigator.language,
+          languages: navigator.languages,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          visualViewport: window.visualViewport
+            ? {
+                width: window.visualViewport.width,
+                height: window.visualViewport.height,
+                scale: window.visualViewport.scale,
+              }
+            : null,
+          performanceNow: Number(performance.now().toFixed(2)),
+          memory: performance.memory
+            ? {
+                jsHeapSizeLimit: performance.memory.jsHeapSizeLimit,
+                totalJSHeapSize: performance.memory.totalJSHeapSize,
+                usedJSHeapSize: performance.memory.usedJSHeapSize,
+              }
+            : 'not supported',
+          mediaQueries: mediaResult,
+          featureFlags: {
+            serviceWorker: 'serviceWorker' in navigator,
+            bluetooth: 'bluetooth' in navigator,
+            geolocation: 'geolocation' in navigator,
+            clipboard: 'clipboard' in navigator,
+            notifications: 'Notification' in window,
+            localStorage: 'localStorage' in window,
+            sessionStorage: 'sessionStorage' in window,
+          },
+        };
+
+        el.extraOutput.textContent = toJSON(extra);
+      }
+
+      async function runDetectOnly() {
+        if (!state.service) {
+          log('尚未初始化服务，先运行全量测试。', 'warn');
+          return;
+        }
+        const detectResult = await state.service.detect();
+        addTest('detect() 返回对象', !!detectResult && typeof detectResult === 'object', '');
+        addTest('detect().top 存在', typeof detectResult.top === 'string', String(detectResult.top));
+        addTest('detect().confidence 数值化', typeof detectResult.confidence === 'number', String(detectResult.confidence));
+        el.resultHint.textContent = 'detect() 已执行，结果已更新。';
+        el.apiOutput.textContent = toJSON({
+          detectResult: detectResult,
+          detectedOSTypeGlobal: window.detectedOSType,
+        });
+      }
+
+      async function runInfoOnly() {
+        if (!state.service) {
+          log('尚未初始化服务，先运行全量测试。', 'warn');
+          return;
+        }
+        const info = state.service.getDeviceInfo();
+        addTest('getDeviceInfo() 返回对象', !!info && typeof info === 'object', '');
+        addTest('getDeviceInfo().userAgent 存在', typeof info.userAgent === 'string', info.userAgent.slice(0, 48) + '...');
+        addTest('getDeviceInfo().screen 存在', !!info.screen && typeof info.screen === 'object', '');
+        el.resultHint.textContent = 'getDeviceInfo() 已读取。';
+        el.apiOutput.textContent = toJSON(info);
+      }
+
+      async function runAllTests() {
+        state.tests = [];
+        el.resultHint.textContent = '测试执行中...';
+        log('开始执行全量测试。');
+
+        const hasGlobal = !!window.RealDevice;
+        addTest('全局对象 RealDevice 可用', hasGlobal, hasGlobal ? 'ok' : 'missing');
+        if (!hasGlobal) {
+          renderTests();
+          el.resultHint.textContent = '失败：未找到 RealDevice。请先执行 pnpm build。';
+          return;
+        }
+
+        const DeviceInfoService = window.RealDevice.DeviceInfoService;
+        const DefaultExport = window.RealDevice.default;
+        addTest('具名导出 DeviceInfoService 可用', typeof DeviceInfoService === 'function', typeof DeviceInfoService);
+        addTest('默认导出 default 可用', typeof DefaultExport === 'function', typeof DefaultExport);
+        addTest('default 与具名导出一致', DeviceInfoService === DefaultExport, '');
+
+        state.service = new DeviceInfoService();
+        addTest('实例化 DeviceInfoService 成功', !!state.service, '');
+
+        const detectResult = await state.service.detect();
+        const detectionResultFromGetter = state.service.getDetectionResult();
+        const webgl = state.service.getWebGL();
+        const nfc = state.service.getNFCCapabilities();
+        const signals = state.service.getDeviceSignals();
+        const typePretty = state.service.getDeviceType();
+        const info = state.service.getDeviceInfo();
+
+        addTest('detect() 返回对象', !!detectResult && typeof detectResult === 'object', '');
+        addTest('getDetectionResult() 返回对象', !!detectionResultFromGetter, '');
+        addTest('window.detectedOSType 已写入', typeof window.detectedOSType === 'string', String(window.detectedOSType));
+        addTest('getWebGL() 返回 null 或对象', webgl === null || typeof webgl === 'object', webgl ? 'vendor=' + webgl.vendor : 'null');
+        addTest('getNFCCapabilities() 返回对象', !!nfc && typeof nfc === 'object', toJSON(nfc));
+        addTest('getDeviceSignals() 可访问', signals === null || typeof signals === 'object', signals === null ? '当前实现返回 null' : 'ok');
+        addTest('getDeviceType() 返回字符串', typeof typePretty === 'string', typePretty);
+        addTest('getDeviceInfo() 包含 detectionResult', !!info && !!info.detectionResult, '');
+        addTest('detectionResult.top 类型正确', typeof detectResult.top === 'string', detectResult.top);
+        addTest('detectionResult.confidence 为数字', typeof detectResult.confidence === 'number', String(detectResult.confidence));
+        addTest('detectionResult.scores 存在', !!detectResult.scores && typeof detectResult.scores === 'object', toJSON(detectResult.scores));
+
+        el.apiOutput.textContent = toJSON({
+          detectResult,
+          getDetectionResult: detectionResultFromGetter,
+          getWebGL: webgl,
+          getNFCCapabilities: nfc,
+          getDeviceSignals: signals,
+          getDeviceType: typePretty,
+          getDeviceInfo: info,
+        });
+        renderExtraCapabilities();
+        renderTests();
+        el.resultHint.textContent = '全量测试已完成。';
+        log('全量测试完成。');
+      }
+
+      function wireExtraEvents() {
+        window.addEventListener('online', function () {
+          log('网络状态变化: online');
+        });
+        window.addEventListener('offline', function () {
+          log('网络状态变化: offline', 'warn');
+        });
+        document.addEventListener('visibilitychange', function () {
+          log('页面可见性变化: ' + document.visibilityState);
+        });
+        window.addEventListener('resize', function () {
+          log('窗口尺寸变化: ' + window.innerWidth + 'x' + window.innerHeight);
+        });
+      }
+
+      function init() {
+        wireExtraEvents();
+        renderExtraCapabilities();
+        log('页面初始化完成。');
+
+        el.btnRun.addEventListener('click', function () {
+          runAllTests().catch(function (err) {
+            log('runAllTests 出错: ' + (err && err.message ? err.message : String(err)), 'err');
+          });
+        });
+        el.btnDetect.addEventListener('click', function () {
+          runDetectOnly().then(renderTests).catch(function (err) {
+            log('runDetectOnly 出错: ' + (err && err.message ? err.message : String(err)), 'err');
+          });
+        });
+        el.btnInfo.addEventListener('click', function () {
+          runInfoOnly().then(renderTests).catch(function (err) {
+            log('runInfoOnly 出错: ' + (err && err.message ? err.message : String(err)), 'err');
+          });
+        });
+        el.btnClear.addEventListener('click', function () {
+          el.logOutput.textContent = '';
+        });
+
+        runAllTests().catch(function (err) {
+          log('自动测试出错: ' + (err && err.message ? err.message : String(err)), 'err');
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
